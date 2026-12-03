@@ -4,16 +4,17 @@
   <Header value="Contexte"/>
   <Header value="Site : $site"/>
   <Header value="Lieu : $commune, $departement ($region)"/>
-  <HyperText name="carte" value="$geo_map_html"/>
+  <HyperText name="carte" value="$geo_map_html" clickableLinks="true" inline="true"/>
+  <HyperText name="observation" value="$lien_observation_html" clickableLinks="true" inline="true"/>
 
-  <Header value="Aucune espece identifiable sur l'image ?"/>
+  <Header value="Aucune espèce identifiable sur l'image ?"/>
   <Choices name="presence" toName="image">
     <Choice value="Aucune espece identifiable"/>
   </Choices>
 
-  <Header value="Sinon : entourez chaque espece et nommez-la"/>
+  <Header value="Sinon : entourez chaque espèce et nommez-la"/>
   <Rectangle name="bbox" toName="image"/>
-  <TextArea name="nom_espece" toName="image" perRegion="true" rows="1" placeholder="Nom de l'espece"/>
+  <TextArea name="nom_espece" toName="image" perRegion="true" rows="1" placeholder="Nom de l'espèce"/>
 
   <Header value="Commentaire (optionnel)"/>
   <TextArea name="commentaire" toName="image" rows="2" maxSubmissions="1"/>

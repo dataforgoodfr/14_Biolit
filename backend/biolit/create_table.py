@@ -254,6 +254,7 @@ def load_observations_from_db_for_ML(engine) -> pl.DataFrame:
     query = """
         SELECT
             id_observation,
+            lien_observation,
             photos,
             latitude,
             longitude,

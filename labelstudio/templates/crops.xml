@@ -1,12 +1,14 @@
 <View>
   <Image name="image" value="$image" zoom="true" zoomControl="true"/>
 
-  <Header value="Proposition du modele IA"/>
-  <Header value="Espece proposee : $species_name  (confiance $best_score)"/>
+  <Header value="Proposition du modèle IA"/>
+  <Header value="Espèce proposée (confiance $best_score) :"/>
+  <Header value="$species_name_affiche" style="font-style: italic"/>
   <Header value="Taxonomie : $regne / $phylum / $classe / $ordre / $famille"/>
-  <Header value="Detection YOLO : $regne_yolo (confiance $confiance_yolo)"/>
-  <HyperText name="doris" value="$lien_doris_html"/>
-  <HyperText name="carte" value="$geo_map_html"/>
+  <Header value="Règne détecté : $regne_yolo"/>
+  <HyperText name="doris" value="$lien_doris_html" clickableLinks="true" inline="true"/>
+  <HyperText name="carte" value="$geo_map_html" clickableLinks="true" inline="true"/>
+  <HyperText name="observation" value="$lien_observation_html" clickableLinks="true" inline="true"/>
   <Header value="Lieu : $commune, $departement ($region)"/>
 
   <Header value="Votre validation"/>
@@ -15,7 +17,7 @@
     <Choice value="Corriger l'espèce"/>
     <Choice value="Non identifiable"/>
   </Choices>
-  <Header value="Si correction : nom d'espece corrige"/>
+  <Header value="Si correction : nom d'espèce corrigé"/>
   <TextArea name="espece_corrigee" toName="image" rows="1" maxSubmissions="1"/>
   <Header value="Commentaire (optionnel)"/>
   <TextArea name="commentaire" toName="image" rows="2" maxSubmissions="1"/>

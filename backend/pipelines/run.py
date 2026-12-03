@@ -218,11 +218,11 @@ def run_pipeline():
     # -------------------------
     LOGGER.info("Recuperation des annotations realisees depuis le dernier run...")
     data_label_studio_crops = extract_crops_data_from_label_studio(
-        config.crops_project, datetime.datetime(2025, 1, 1), datetime.datetime(2027, 1, 1)
+        config.crops_project, datetime.datetime(2025, 1, 1), datetime.datetime.now() + datetime.timedelta(days=1)
     )
     LOGGER.info("Data collected from label studio projet Crops")
     data_label_studio_no_crops = extract_no_crops_data_from_label_studio(
-        config.no_crops_project, datetime.datetime(2025, 1, 1), datetime.datetime(2027, 1, 1)
+        config.no_crops_project, datetime.datetime(2025, 1, 1), datetime.datetime.now() + datetime.timedelta(days=1)
     )
     LOGGER.info("Data collected from label studio projet No Crops")
 

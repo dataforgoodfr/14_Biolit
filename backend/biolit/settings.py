@@ -7,8 +7,8 @@ load_dotenv()
 
 DEFAULT_S3_BUCKET = "biolit-uploads"
 DEFAULT_DORIS_KEY = "doris_data.csv"
-DEFAULT_CROPS_PROJECT = "Biolit Crops"
-DEFAULT_NO_CROPS_PROJECT = "Biolit No Crops"
+DEFAULT_CROPS_PROJECT = "Biolit Crops v2"
+DEFAULT_NO_CROPS_PROJECT = "Biolit No Crops v2"
 DEFAULT_S3_REGION = "fr-par"
 DEFAULT_LABEL_STUDIO_URL_EXPIRES = 604_800
 
