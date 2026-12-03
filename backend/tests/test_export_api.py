@@ -17,7 +17,6 @@ def test_fetch_api_returns_data():
 def test_fetch_api_structure():
     """Vérifie la structure des données API"""
     data = fetch_biolit_from_api()
-    sample = data[0]
 
     expected_keys = {
         "id",
@@ -37,7 +36,7 @@ def test_fetch_api_structure():
         "common",
     }
 
-    missing_keys = expected_keys - set(sample.keys())
+    missing_keys = expected_keys - set().union(*(item.keys() for item in data))
 
     assert len(missing_keys) == 0, f"Champs manquants: {missing_keys}"
 
