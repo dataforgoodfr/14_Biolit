@@ -35,8 +35,8 @@ images a Label Studio via des URL S3 presignees.
 
 Par defaut, le pipeline cherche:
 
-- `Biolit Crops`
-- `Biolit No Crops`
+- `Biolit Crops v2`
+- `Biolit No Crops v2`
 
 Ces noms peuvent etre ajustes avec:
 

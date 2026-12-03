@@ -3,11 +3,11 @@
 Configurations d'annotation (`label_config` XML) des deux projets Label Studio du
 pipeline Biolit.
 
-- [`crops.xml`](crops.xml) — projet **Biolit Crops** : affiche la **proposition du
+- [`crops.xml`](crops.xml) — projet **Biolit Crops v2** : affiche la **proposition du
   modèle IA** (espèce, score de confiance, taxonomie, détection YOLO, lien DORIS,
   carte, lieu) et demande à l'annotateur de la **valider** (*Prédiction correcte /
   Corriger l'espèce / Non identifiable*).
-- [`nocrops.xml`](nocrops.xml) — projet **Biolit No Crops** : images sans crop détecté,
+- [`nocrops.xml`](nocrops.xml) — projet **Biolit No Crops v2** : images sans crop détecté,
   l'annotateur **entoure chaque espèce** (rectangles) et la **nomme**, ou coche
   « aucune espèce identifiable ».
 
@@ -28,11 +28,24 @@ sinon le remplissage de `db_finale` casse silencieusement.
 
 | Projet   | Contrôles attendus                          | Valeurs de choix (accentuées !)                                  |
 |----------|---------------------------------------------|------------------------------------------------------------------|
-| Crops    | `decision`, `espece_corrigee`, `commentaire`| `Prédiction correcte`, `Corriger l'espèce`, `Non identifiable`    |
+| Crops    | `decision`, `espece_referentiel`, `commentaire` | `Prédiction correcte`, `Corriger l'espèce`, `Non identifiable` |
 | No Crops | `presence`, `nom_espece`, `commentaire`     | `Aucune espece identifiable`                                      |
 
 Les accents des valeurs `decision` sont significatifs (comparaison de chaînes dans le
 code) — garder l'encodage **UTF-8**.
+
+### Liste d'espèces (`espece_referentiel`, projet Crops)
+
+Liste obligatoire, visible seulement si l'annotateur choisit `Corriger l'espèce`. Elle
+contient les noms scientifiques déjà présents dans la table `observations` (BioLit,
+décembre 2026), plus `Autre (préciser en commentaire)`.
+
+- Un choix commençant par `Autre` est enregistré **sans nom scientifique** dans `db_finale`.
+- Pour ajouter une espèce, ajouter une ligne `<Choice value="..."/>` dans `crops.xml`,
+  puis ré-appliquer la configuration.
+- Renommer une espèce déjà choisie ne corrige ni les annotations existantes, ni `db_finale`.
+- `espece_corrigee` (ancien champ libre) n'est plus dans la fiche, mais le code le lit
+  encore pour les anciennes annotations.
 
 ## Comment (ré)appliquer
 
@@ -65,9 +78,16 @@ Poussés par `push_tasks_label_studio_crops` / `push_tasks_label_studio_no_crops
 - **Crops** : `image`, `id_observation`, `id_crops`, `species_name`, `best_label`,
   `best_level`, `best_score`, `regne_yolo`, `confiance_yolo`, `regne`, `phylum`,
   `classe`, `ordre`, `famille`, `region`, `commune`, `departement`, `latitude`,
-  `longitude`, `geo_map_html`, `lien_doris`, `lien_doris_html`.
+  `longitude`, `geo_map_html`, `lien_doris`, `lien_doris_html`, `species_name_affiche`,
+  `lien_observation_html`.
 - **No Crops** : `image`, `id_observation`, `site`, `region`, `commune`, `departement`,
-  `latitude`, `longitude`, `geo_map_html`.
+  `latitude`, `longitude`, `geo_map_html`, `lien_observation_html`.
+
+`species_name_affiche` sert seulement à l'affichage (majuscule au genre). `species_name`
+est la valeur lue par le code quand l'annotateur choisit `Prédiction correcte`.
+`best_score` est un texte à 2 décimales, vide si aucune espèce n'est proposée.
+
+Les tâches créées avant ces champs (projets v1) ne les contiennent pas.
 
 ## Pistes d'évolution
 

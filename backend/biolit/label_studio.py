@@ -187,13 +187,19 @@ def extract_crops_data_from_label_studio(project_title: str, start_datetime: dat
                         source = "ml_taxonomie_ml"
                         espece_identifiee = "True"
                         nom = task.data.get("species_name") or ""
-                        nom_scientifique = None if nom.startswith("Pas d'espèce") else nom or None
+                        nom_scientifique = None if not nom or nom.startswith("Pas d'espèce") else nom_latin(nom)
                     elif decision == "Non identifiable":
                         source = "ml_taxonomie_NI"
                         espece_identifiee = "False"
                 # Si decision == corriger l'espece, il faut recupérer son nom dans un second output
                 elif input_type == "espece_corrigee":
                     nom_scientifique = value.get("text", [None])[0]
+                # Liste BioLit (projet v2)
+                elif input_type == "espece_referentiel":
+                    chemins = value.get("taxonomy") or []
+                    nom_scientifique = chemins[0][-1] if chemins else None
+                    if nom_scientifique and nom_scientifique.startswith("Autre"):
+                        nom_scientifique = None
                 # Commentaire
                 elif input_type == "commentaire":
                     commentaire = value.get("text", [None])[0]
