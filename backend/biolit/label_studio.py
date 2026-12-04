@@ -1,3 +1,4 @@
+import re
 import polars as pl
 from datetime import datetime
 import structlog
@@ -10,6 +11,18 @@ LOGGER = structlog.get_logger()
 
 def get_label_studio_client() -> LabelStudio:
     return LabelStudio(base_url=label_studio_url(), api_key=label_studio_api_key())
+
+def nom_latin(nom: str) -> str:
+    """tethya citrina -> Tethya citrina"""
+    return re.sub(r"^\w|(?<=\()\w", lambda m: m.group().upper(), nom.lower())
+
+
+def lien_observation_html(row: dict) -> str:
+    lien = row.get("lien_observation")
+    if not lien:
+        return "<em>Aucun lien disponible</em>"
+    return f'<a href="{lien}" target="_blank">Voir sur BioLit</a>'
+
 
 def recuperation_project_id(project_title: str) -> int | None:
     client = get_label_studio_client()
@@ -45,13 +58,19 @@ def push_tasks_label_studio_crops(project_title: str, df: pl.DataFrame):
                     "confiance_yolo": row.get("confiance_yolo") or "",
                     "best_label": row.get("best_label") or "",
                     "best_level": row.get("best_level") or "",
-                    "best_score": row.get("best_score") or "",
+                    "best_score": f'{row["best_score"]:.2f}' if row.get("best_score") else "",
                     "regne": row.get("regne") or "",
                     "phylum": row.get("phylum") or "",
                     "classe": row.get("classe") or "",
                     "ordre": row.get("ordre") or "",
                     "famille": row.get("famille") or "",
                     "species_name": row.get("species_name") or "Pas d'espèce identifiée par la ML",
+                    "species_name_affiche": (
+                        nom_latin(row["species_name"])
+                        if row.get("species_name")
+                        else "Pas d'espèce identifiée"
+                    ),
+                    "lien_observation_html": lien_observation_html(row),
                     "region": row.get("reg_nom") or "",
                     "commune": row.get("nearest_commune") or "",
                     "latitude": row.get("latitude") or "",
@@ -94,6 +113,7 @@ def push_tasks_label_studio_no_crops(project_title: str, df: pl.DataFrame):
                 # (voir push_tasks_label_studio_crops).
                 "image": row["path_s3"],
                 "id_observation": row["id_observation"],
+                "lien_observation_html": lien_observation_html(row),
                 "site": row["relais"] or "",
                 "region": row["reg_nom"] or "",
                 "commune": row["nearest_commune"] or "",
@@ -166,13 +186,20 @@ def extract_crops_data_from_label_studio(project_title: str, start_datetime: dat
                     elif decision == "Prédiction correcte":
                         source = "ml_taxonomie_ml"
                         espece_identifiee = "True"
-                        nom_scientifique = task.data.get('species_name')
+                        nom = task.data.get("species_name") or ""
+                        nom_scientifique = None if not nom or nom.startswith("Pas d'espèce") else nom_latin(nom)
                     elif decision == "Non identifiable":
                         source = "ml_taxonomie_NI"
                         espece_identifiee = "False"
                 # Si decision == corriger l'espece, il faut recupérer son nom dans un second output
                 elif input_type == "espece_corrigee":
                     nom_scientifique = value.get("text", [None])[0]
+                # Liste BioLit (projet v2)
+                elif input_type == "espece_referentiel":
+                    chemins = value.get("taxonomy") or []
+                    nom_scientifique = chemins[0][-1] if chemins else None
+                    if nom_scientifique and nom_scientifique.startswith("Autre"):
+                        nom_scientifique = None
                 # Commentaire
                 elif input_type == "commentaire":
                     commentaire = value.get("text", [None])[0]
@@ -201,7 +228,8 @@ def extract_crops_data_from_label_studio(project_title: str, start_datetime: dat
             "espece_identifiee": espece_identifiee,
             "validee": "True"
         })
-
+    if not rows:
+        return pl.DataFrame()
     df = pl.DataFrame(rows)
     df = df.filter(
         pl.col("annotated_at").is_between(

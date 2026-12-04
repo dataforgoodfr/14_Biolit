@@ -165,7 +165,7 @@ clever env set MB_DB_PASS "<password>" --alias biolit-metabase
 2. Restaurer ce dump dans le PostgreSQL cible Label Studio.
 3. Demarrer l'app avec `heartexlabs/label-studio:1.22.0`.
 4. Verifier les deux projets attendus par l'ingestion:
-   `Biolit Crops` et `Biolit No Crops`, ou ajuster
+   `Biolit Crops v2` et `Biolit No Crops v2`, ou ajuster
    `LABEL_STUDIO_CROPS_PROJECT` / `LABEL_STUDIO_NO_CROPS_PROJECT`.
 
 ```bash

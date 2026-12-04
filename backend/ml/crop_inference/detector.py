@@ -6,7 +6,10 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
+import structlog
 from PIL import Image
+
+LOGGER = structlog.get_logger()
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
@@ -76,6 +79,10 @@ def detect(session: ort.InferenceSession, img: Image.Image, conf: float) -> Dete
 def detect_images(session: ort.InferenceSession, source: str, conf: float) -> list[ImageResult]:
     results = []
     for path in list_images(source):
-        img = Image.open(path).convert("RGB")
+        try:
+            img = Image.open(path).convert("RGB")
+        except OSError as e:
+            LOGGER.warning("Image illisible ignorée", path=str(path), error=str(e))
+            continue
         results.append(ImageResult(str(path), (img.height, img.width), detect(session, img, conf)))
     return results
