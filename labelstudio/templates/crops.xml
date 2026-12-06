@@ -53,6 +53,9 @@
       <!-- Gauche : la photo et son contexte -->
       <View className="bl-gauche">
         <Image name="image" value="$image" zoom="true" zoomControl="true"/>
+        <!-- Zone détectée par le modèle, pré-dessinée via `predictions` (image originale,
+             pas de crop). L'annotateur peut la déplacer ou la redimensionner. -->
+        <Rectangle name="bbox" toName="image"/>
         <View className="bl-infos">
           <View className="bl-texte"><Header value="Lieu : $commune, $departement ($region)"/></View>
           <View className="bl-boutons">

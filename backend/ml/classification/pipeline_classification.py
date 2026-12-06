@@ -3,7 +3,10 @@ Classification taxonomique des crops (point d'entrée du pipeline principal)
 ==========================================================================
 Appelé par pipelines/run.py après la détection YOLO (ml/crop_inference) :
 
-    df_taxonomy = flow_ml_classification(crops_images, df_crops)
+    df_taxonomy = flow_ml_classification(images, df_crops)
+
+Le crop n'est jamais matérialisé : on reçoit l'image originale et les coordonnées
+de la boîte (x1, y1, x2, y2) ; seule cette zone est envoyée au modèle.
 """
 
 from typing import Optional
@@ -16,47 +19,48 @@ from .classifier_infer import load_model, predict_batch
 
 LOGGER = structlog.get_logger()
 
+BBOX_COLUMNS = ["x1", "y1", "x2", "y2", "orig_width", "orig_height"]
+
 
 def flow_ml_classification(
-    crops_images: dict[str, Image.Image],
+    images: dict[str, Image.Image],
     df_crops: pl.DataFrame,
     thresholds: Optional[dict] = None,
 ) -> pl.DataFrame:
     """
-    Classification taxonomique pure — pas de S3, pas de DB.
-
+    Classification taxonomique
     Args:
-        crops_images: dict { id_crops → PIL.Image } produit par flow_ml_crops
-        df_crops: DataFrame avec colonnes id_crops, id_observation, regne, confiance, path_s3
+        images: dict { id_crops → image ORIGINALE PIL } produit par flow_ml_crops
+        df_crops: DataFrame avec colonnes id_crops, id_observation, regne, confiance,
+            path_s3 (image originale) et x1, y1, x2, y2 (boîte en pixels de l'original)
         thresholds: surcharge des seuils par niveau (None = seuils calibrés du modèle)
 
     Retourne:
-        DataFrame avec une ligne par crop : infos YOLO + prédiction taxonomique
+        DataFrame avec une ligne par crop : infos YOLO + boîte + prédiction taxonomique
     """
-    if not crops_images:
+    if not images or df_crops.is_empty():
         LOGGER.info("flow_ml_classification: aucun crop à classifier")
         return pl.DataFrame()
 
-    LOGGER.info("flow_ml_classification start", n_crops=len(crops_images))
+    LOGGER.info("flow_ml_classification start", n_crops=len(df_crops))
 
     model = load_model()
 
-    id_crops_list = list(crops_images.keys())
-    images_list = [crops_images[k] for k in id_crops_list]
+    crops = df_crops.to_dicts()
+    images_list = [images[c["id_crops"]] for c in crops]
+    boxes = [(c["x1"], c["y1"], c["x2"], c["y2"]) for c in crops]
 
-    results = predict_batch(images_list, model, thresholds=thresholds)
-
-    meta_by_id = {row["id_crops"]: row for row in df_crops.to_dicts()}
+    results = predict_batch(images_list, model, thresholds=thresholds, boxes=boxes)
 
     rows = []
-    for id_crops, pred in zip(id_crops_list, results):
-        meta = meta_by_id.get(id_crops, {})
+    for crop, pred in zip(crops, results):
         rows.append({
-            "id_crops": id_crops,
-            "id_observation": meta.get("id_observation"),
-            "regne_yolo": meta.get("regne"),
-            "confiance_yolo": meta.get("confiance"),
-            "path_s3": meta.get("path_s3"),
+            "id_crops": crop["id_crops"],
+            "id_observation": crop.get("id_observation"),
+            "regne_yolo": crop.get("regne"),
+            "confiance_yolo": crop.get("confiance"),
+            "path_s3": crop.get("path_s3"),
+            **{col: crop.get(col) for col in BBOX_COLUMNS},
             "best_level": pred["best_level"],
             "best_label": pred["best_label"],
             "best_score": pred["best_score"],

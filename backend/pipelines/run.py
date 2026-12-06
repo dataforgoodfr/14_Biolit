@@ -165,11 +165,13 @@ def run_pipeline():
 
     LOGGER.info("Lancement du Flow de ML Crop")
     config_name = "ml/crop_inference/config.yaml"
-    df_crops, df_no_crops, crops_images = flow_ml_crops(
+    # Pas de fichier crop : df_crops porte l'image originale (path_s3) et la boîte
+    # (x1, y1, x2, y2) ; `images` garde les originaux en mémoire pour la classification.
+    df_crops, df_no_crops, images = flow_ml_crops(
         df_ml_to_process, config_name, dossier_inference
     )
-    LOGGER.info("Cropping des images realisees")
-    LOGGER.info("Crops uploades sur S3")
+    LOGGER.info("Detection des especes realisee")
+    LOGGER.info("Images originales uploadees sur S3")
 
     LOGGER.info("Enregistrement des observations traitees dans Postgres")
     insert_crops_dataframe(df_crops, engine)
@@ -198,9 +200,9 @@ def run_pipeline():
         LOGGER.info("Aucune observation sans crop a envoyer vers Label Studio")
 
     # --- ENVOI DES CROPS VERS LABEL STUDIO (avec classification taxonomique) ---
-    if len(crops_images) > 0:
+    if len(images) > 0:
         LOGGER.info("Lancement du Flow de Classification Taxonomique")
-        df_taxonomy = flow_ml_classification(crops_images, df_crops)
+        df_taxonomy = flow_ml_classification(images, df_crops)
 
         # --- ENRICHISSEMENT AVEC LIENS DORIS (CSV sur Cellar via boto3) ---
         df_taxonomy = _enrich_taxonomy_with_doris(df_taxonomy, s3_client, config)

@@ -142,11 +142,13 @@ def predict_features(features: np.ndarray, model: BioModel,
 # ════════════════════════════════════════════════════════════════════════════
 
 def predict_batch(images: list[Image.Image], model: BioModel,
-                  thresholds: Optional[dict] = None) -> list[dict]:
-    """Prédit sur un batch d'images PIL."""
+                  thresholds: Optional[dict] = None,
+                  boxes: Optional[list] = None) -> list[dict]:
+    """Prédit sur un batch d'images PIL. boxes : zone (x1, y1, x2, y2) à classifier
+    dans chaque image (None = image entière)."""
     if not images:
         return []
-    return predict_features(model.encoder.extract_batch(images), model, thresholds)
+    return predict_features(model.encoder.extract_batch(images, boxes), model, thresholds)
 
 
 if __name__ == "__main__":

@@ -231,13 +231,17 @@ def insert_crops_dataframe(df: pl.DataFrame, engine):
                     id_crops,
                     regne,
                     confiance,
-                    path_s3
+                    path_s3,
+                    x1, y1, x2, y2,
+                    orig_width, orig_height
                 ) VALUES (
                     :run_name,
                     :id_crops,
                     :regne,
                     :confiance,
-                    :path_s3
+                    :path_s3,
+                    :x1, :y1, :x2, :y2,
+                    :orig_width, :orig_height
                 )
                 ON CONFLICT (id_crops) DO NOTHING
             """), row)

@@ -1,7 +1,7 @@
 """
 classifier_bioclip.py — Extraction des features BioCLIP-2 (ONNX Runtime)
 =========================================================================
-- preprocess_image / preprocess_batch
+- preprocess_image / preprocess_batch (avec `box` optionnelle : zone de l'image à classifier)
 - BioCLIPOnnxExtractor : encodeur visuel exporté en ONNX (training/export_onnx.py).
 
 Usage :
@@ -27,20 +27,26 @@ CLIP_MEAN = np.array([0.48145466, 0.4578275,  0.40821073], dtype=np.float32)
 CLIP_STD  = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
 
 
-def preprocess_image(pil_img: Image.Image) -> np.ndarray:
-    """Image PIL → tableau (3, 224, 224) float32 normalisé CLIP."""
-    img = pil_img.convert("RGB").resize((IMG_SIZE, IMG_SIZE), Image.BILINEAR)
+def preprocess_image(pil_img: Image.Image, box: tuple | None = None) -> np.ndarray:
+    """Image PIL → tableau (3, 224, 224) float32 normalisé CLIP.
+
+    box = (x1, y1, x2, y2) en pixels : seule cette zone est redimensionnée en 224x224,
+    sans créer d'image intermédiaire (même résultat que pil_img.crop(box).resize(...)).
+    """
+    img = pil_img.convert("RGB").resize((IMG_SIZE, IMG_SIZE), Image.BILINEAR, box=box)
     x = np.asarray(img, dtype=np.float32) / 255.0
     x = (x - CLIP_MEAN) / CLIP_STD
     return np.ascontiguousarray(x.transpose(2, 0, 1))
 
 
-def preprocess_batch(images: list[Image.Image]) -> np.ndarray:
-    """Liste d'images → (N, 3, 224, 224). Une image illisible devient un tenseur nul."""
+def preprocess_batch(images: list[Image.Image], boxes: list | None = None) -> np.ndarray:
+    """Liste d'images (et de zones optionnelles) → (N, 3, 224, 224).
+    Une image illisible devient un tenseur nul."""
+    boxes = boxes or [None] * len(images)
     out = np.zeros((len(images), 3, IMG_SIZE, IMG_SIZE), dtype=np.float32)
-    for i, img in enumerate(images):
+    for i, (img, box) in enumerate(zip(images, boxes)):
         try:
-            out[i] = preprocess_image(img)
+            out[i] = preprocess_image(img, box)
         except Exception:
             pass
     return out
@@ -84,5 +90,5 @@ class BioCLIPOnnxExtractor:
         x = np.concatenate(feats)
         return (x / np.clip(np.linalg.norm(x, axis=1, keepdims=True), 1e-12, None)).astype(np.float32)
 
-    def extract_batch(self, images: list[Image.Image]) -> np.ndarray:
-        return self.extract_pixels(preprocess_batch(images))
+    def extract_batch(self, images: list[Image.Image], boxes: list | None = None) -> np.ndarray:
+        return self.extract_pixels(preprocess_batch(images, boxes))
