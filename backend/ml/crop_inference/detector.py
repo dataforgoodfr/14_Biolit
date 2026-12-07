@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 import structlog
-from PIL import Image
+from PIL import Image, ImageOps
 
 LOGGER = structlog.get_logger()
 
@@ -76,11 +76,20 @@ def detect(session: ort.InferenceSession, img: Image.Image, conf: float) -> Dete
     return Detection(class_id, class_names(session)[class_id], confidence, box)
 
 
+def open_image(path: str | Path) -> Image.Image:
+    """Ouvre une image redressée selon son orientation EXIF, en RGB.
+
+    Les navigateurs (donc Label Studio) affichent les photos redressées : les
+    coordonnées de la boîte doivent être calculées sur cette même orientation.
+    """
+    return ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+
+
 def detect_images(session: ort.InferenceSession, source: str, conf: float) -> list[ImageResult]:
     results = []
     for path in list_images(source):
         try:
-            img = Image.open(path).convert("RGB")
+            img = open_image(path)
         except OSError as e:
             LOGGER.warning("Image illisible ignorée", path=str(path), error=str(e))
             continue

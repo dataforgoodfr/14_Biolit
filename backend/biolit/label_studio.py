@@ -24,6 +24,37 @@ def lien_observation_html(row: dict) -> str:
     return f'<a href="{lien}" target="_blank">Voir sur BioLit</a>'
 
 
+def prediction_bbox(row: dict) -> list[dict]:
+    """
+    Pré-annotation Label Studio : la boîte détectée par YOLO, dessinée sur l'image
+    originale (contrôle <Rectangle name="bbox"> de crops.xml).
+
+    Label Studio attend des pourcentages de la taille de l'image, nous stockons des
+    pixels : on convertit ici. Sans coordonnées (anciennes lignes) → aucune prédiction.
+    """
+    if row.get("x1") is None or not row.get("orig_width") or not row.get("orig_height"):
+        return []
+    w, h = row["orig_width"], row["orig_height"]
+    return [{
+        "model_version": "yolo-detection",
+        "score": row.get("confiance_yolo") or 0,
+        "result": [{
+            "from_name": "bbox",
+            "to_name": "image",
+            "type": "rectangle",
+            "original_width": w,
+            "original_height": h,
+            "value": {
+                "x": 100 * row["x1"] / w,
+                "y": 100 * row["y1"] / h,
+                "width": 100 * (row["x2"] - row["x1"]) / w,
+                "height": 100 * (row["y2"] - row["y1"]) / h,
+                "rotation": 0,
+            },
+        }],
+    }]
+
+
 def recuperation_project_id(project_title: str) -> int | None:
     client = get_label_studio_client()
     projects = client.projects.list()
@@ -48,6 +79,7 @@ def push_tasks_label_studio_crops(project_title: str, df: pl.DataFrame):
         for row in rows:
             tasks.append({
                 "data": {
+                    # Image ORIGINALE (la zone détectée est dessinée par `predictions`).
                     # Chemin s3:// brut : le Cloud Storage S3 du projet LS le resigne
                     # à chaque affichage (URL présignée fraîche). Ne PAS stocker une URL
                     # présignée figée ici : elle expire (7 j max) et casse l'affichage.
@@ -87,7 +119,8 @@ def push_tasks_label_studio_crops(project_title: str, df: pl.DataFrame):
                         if row.get("lien_doris")
                         else "<em>Aucun lien disponible</em>"
                     ),
-                }
+                },
+                "predictions": prediction_bbox(row),
             })
         client.projects.import_tasks(
             id=project_id,

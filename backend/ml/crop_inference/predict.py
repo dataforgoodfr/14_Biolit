@@ -9,8 +9,7 @@ import yaml
 import requests
 import tempfile
 import onnxruntime as ort
-from PIL import Image
-from .detector import ImageResult, detect_images, load_session
+from .detector import ImageResult, detect_images, load_session, open_image
 from .model_loader import load_model_weights
 from .utils.logger import setup_logger
 from biolit.s3 import create_s3_client, s3_bucket_name, upload_image_s3
@@ -38,62 +37,58 @@ def run_inference(model: ort.InferenceSession, input_path: str, cfg: dict) -> li
     return detect_images(model, input_path, conf=cfg["inference"]["conf"])
 
 
+def bbox_pixels(r: ImageResult) -> dict:
+    """Boîte détectée en pixels entiers de l'image originale (comme le faisait img.crop),
+    avec la taille de l'original : c'est tout ce qu'il faut pour retrouver le crop."""
+    x1, y1, x2, y2 = (round(c) for c in r.detection.bbox_xyxy)
+    height, width = r.orig_shape
+    return {"x1": x1, "y1": y1, "x2": x2, "y2": y2,
+            "orig_width": width, "orig_height": height}
+
+
 def build_manifest(results: list[ImageResult], run_name: str, output_dir: str) -> list:
+    """Manifeste local (CLI) : image source + coordonnées, aucun crop écrit sur disque."""
     logger = logging.getLogger(_LOGGER_NAME)
-    run_path = Path(output_dir) / run_name / "crops"
+    run_path = Path(output_dir) / run_name
     run_path.mkdir(parents=True, exist_ok=True)
 
-    manifest = []
-
-    for r in results:
-        if r.detection is None:
-            continue
-
-        x1, y1, x2, y2 = r.detection.bbox_xyxy
-        cls_id = r.detection.class_id
-        cls_name = r.detection.class_name
-        conf = r.detection.confidence
-        source_name = Path(r.path).stem
-
-        img = Image.open(r.path)
-        crop = img.crop((x1, y1, x2, y2))
-
-        crop_filename = f"{source_name}_{cls_name}_{conf:.2f}.jpg"
-        crop_path = run_path / crop_filename
-        crop.save(crop_path)
-
-        logger.debug(
-            "Crop sauvegardé : %s (classe=%s, conf=%.4f, bbox=[%.1f, %.1f, %.1f, %.1f])",
-            crop_path, cls_name, conf, x1, y1, x2, y2,
-        )
-
-        manifest.append({
+    manifest = [
+        {
             "source_image": r.path,
-            "crop_path": str(crop_path),
-            "class_id": cls_id,
-            "class_name": cls_name,
-            "confidence": round(conf, 4),
-            "bbox_xyxy": [round(c, 1) for c in [x1, y1, x2, y2]],
-            "orig_shape": list(r.orig_shape),
-        })
+            "class_id": r.detection.class_id,
+            "class_name": r.detection.class_name,
+            "confidence": round(r.detection.confidence, 4),
+            **bbox_pixels(r),
+        }
+        for r in results
+        if r.detection is not None
+    ]
 
-    manifest_path = run_path.parent / "manifest.json"
+    manifest_path = run_path / "manifest.json"
     with open(manifest_path, "w") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
 
-    logger.info("%d crops sauvegardés → %s", len(manifest), run_path)
-    logger.info("Manifeste → %s", manifest_path)
-
+    logger.info("%d détections → %s", len(manifest), manifest_path)
     return manifest
 
 def build_manifest_s3(results: list[ImageResult], run_name: str, client, bucket: str) -> tuple[pl.DataFrame, pl.DataFrame, dict]:
+    """
+    Envoie sur S3 l'image ORIGINALE (redressée) de chaque observation ; le crop n'est
+    jamais créé : seules ses coordonnées (x1, y1, x2, y2, en pixels de l'original) sont
+    gardées.
+
+    Retourne :
+        df_crops     : une ligne par détection (path_s3 = image originale + bbox)
+        df_no_crops  : une ligne par image sans détection
+        images       : { id_crops → image originale PIL } pour la classification
+    """
     rows = []
     rows_no_crops = []
-    crops_images = {}
+    images = {}
 
     for r in results:
         source_stem = Path(r.path).stem
-        img = Image.open(r.path).convert("RGB")
+        img = open_image(r.path)
 
         # -------------------------
         # CASE 1 : NO CROPS
@@ -114,36 +109,33 @@ def build_manifest_s3(results: list[ImageResult], run_name: str, client, bucket:
             })
 
         # -------------------------
-        # CASE 2 : CROPS
+        # CASE 2 : CROPS (original + coordonnées)
         # -------------------------
         else:
-            x1, y1, x2, y2 = r.detection.bbox_xyxy
             cls_name = r.detection.class_name
-            conf = r.detection.confidence
-
-            crop = img.crop((x1, y1, x2, y2)).convert("RGB")
             id_crops = f"{source_stem}_{cls_name}"
-            object_name = f"{run_name}/crops/{source_stem}_{cls_name}_{conf:.2f}.jpg"
+            object_name = f"{run_name}/originals/{source_stem}.jpg"
 
             upload_image_s3(
                 client=client,
-                pil_img=crop,
+                pil_img=img,
                 bucket_name=bucket,
                 object_name=object_name,
             )
 
-            crops_images[id_crops] = crop
+            images[id_crops] = img
 
             rows.append({
                 "run_name": run_name,
                 "id_observation": source_stem,
                 "id_crops": id_crops,
                 "regne": cls_name,
-                "confiance": round(conf, 4),
+                "confiance": round(r.detection.confidence, 4),
                 "path_s3": f"s3://{bucket}/{object_name}",
+                **bbox_pixels(r),
             })
 
-    return pl.DataFrame(rows), pl.DataFrame(rows_no_crops), crops_images
+    return pl.DataFrame(rows), pl.DataFrame(rows_no_crops), images
 
 def print_results(results: list[ImageResult]) -> None:
     logger = logging.getLogger(_LOGGER_NAME)
@@ -189,7 +181,7 @@ def run_predict(source: str, config_path: str, run_name: str, log_level: str = "
 
     try:
 
-        df_crops, df_no_crops, crops_images = build_manifest_s3(
+        df_crops, df_no_crops, images = build_manifest_s3(
             results,
             run_name=run_name,
             client=create_s3_client(),
@@ -204,7 +196,7 @@ def run_predict(source: str, config_path: str, run_name: str, log_level: str = "
         "Run terminé | images=%d | crops=%d | durée=%.2fs",
         len(results), len(df_crops), elapsed,
     )
-    return df_crops, df_no_crops, crops_images
+    return df_crops, df_no_crops, images
 
 def download_all_images(df, tmp_dir: str):
     tmp_dir = Path(tmp_dir)
@@ -232,12 +224,12 @@ def download_all_images(df, tmp_dir: str):
 def flow_ml_crops(df: pl.DataFrame, config: Path, run_name: str) -> tuple[pl.DataFrame, pl.DataFrame, dict]:
     with tempfile.TemporaryDirectory() as tmp_dir:
         download_all_images(df, tmp_dir)
-        df_crops, df_no_crops, crops_images = run_predict(
+        df_crops, df_no_crops, images = run_predict(
             source=tmp_dir,
             config_path=config,
             run_name=run_name
         )
-    return df_crops, df_no_crops, crops_images
+    return df_crops, df_no_crops, images
 
 def main():
     parser = argparse.ArgumentParser(description="Inférence ONNX Biolit — crop + manifeste")
