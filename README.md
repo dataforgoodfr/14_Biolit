@@ -68,6 +68,9 @@ pas par le filesystem du conteneur.
 Voir `docs/clevercloud-apps.md` pour les variables, commandes de creation et
 restaurations Metabase/Label Studio.
 
+Pour verifier le run hebdomadaire, investiguer un echec ou le relancer :
+`docs/exploitation-ingestion.md`.
+
 ## Tests backend
 
 ```bash
