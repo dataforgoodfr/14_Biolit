@@ -45,6 +45,70 @@
                         margin: 14px 0 8px !important; }
     .bl-sinon :is(h1, h2, h3, h4, h5, h6) { margin-top: 20px !important; }
     .bl-commentaire { padding-top: 18px; }
+
+    /* Liste d'espèces : Taxonomy legacy="true" (seule version de LS 1.22 qui permet
+       d'ajouter une espèce), habillée comme la liste moderne (couleurs et tailles reprises
+       de la nouvelle Taxonomy). Le bouton d'ajout est placé juste sous la recherche.
+       Les classes de LS finissent par un hash (taxonomy__dropdown--xxxxx) : on les cible
+       par préfixe. Pas de signe supérieur ni de valeur entre guillemets après name= dans ce CSS : LS
+       échappe le premier (la règle est ignorée) et compte le second comme un nom en double.
+       Si une mise à jour de LS les renomme, on retombe sur le style d'origine. */
+    .htx-taxonomy[class*="taxonomy--"] span:not([class*="taxonomy__dropdown"] span) { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+      min-width: 200px; height: 32px; box-sizing: border-box; padding: 4px 11px; background: #FDFDFC; border: 1px solid #E1DED5;
+      border-radius: 2px; color: #BFBFBF; font-size: 14px; cursor: pointer; transition: border-color .2s; }
+    .htx-taxonomy[class*="taxonomy--"] span:not([class*="taxonomy__dropdown"] span):hover { border-color: #40A9FF; }
+    .htx-taxonomy[class*="taxonomy_open"] span:not([class*="taxonomy__dropdown"] span) { border-color: #40A9FF; box-shadow: 0 0 0 2px rgba(24,144,255,.2); }
+    .htx-taxonomy[class*="taxonomy--"] span:not([class*="taxonomy__dropdown"] span) svg,
+    .htx-taxonomy[class*="taxonomy--"] span:not([class*="taxonomy__dropdown"] span) svg path { stroke: #45433E !important; width: 12px; }
+
+    .htx-taxonomy [class*="taxonomy__dropdown"] { flex-direction: column; min-width: 260px; margin-top: 4px; padding: 8px 4px;
+      border: 0; border-radius: 2px; background: #FDFDFC;
+      box-shadow: 0 3px 6px -4px rgba(0,0,0,.12), 0 6px 16px 0 rgba(0,0,0,.08), 0 9px 28px 8px rgba(0,0,0,.05); }
+    .htx-taxonomy [class*="taxonomy__dropdown"][style*="block"] { display: flex !important; }
+
+    .htx-taxonomy [class*="taxonomy__search"] { order: -2; position: relative; box-sizing: border-box; width: auto; height: 40px;
+      margin: 0 4px 6px; padding: 4px 8px; border: 1px solid #E1DED5; border-radius: 4px; background: #F9F8F6;
+      box-shadow: none; font-size: 14px; color: #262522; }
+    .htx-taxonomy [class*="taxonomy__search"]:focus { outline: none; border-color: #40A9FF; box-shadow: 0 0 0 2px rgba(24,144,255,.2); }
+
+    .htx-taxonomy [class*="taxonomy__add__container"] { order: -1; margin: 0 4px 4px; padding: 0 0 4px; border-bottom: 1px solid #F0EEE9; }
+    .htx-taxonomy [class*="taxonomy__add--"] { margin-left: 0; opacity: 1; color: #1890FF; }
+    .htx-taxonomy [class*="taxonomy__add--"]::before { color: #1890FF; }
+    .htx-taxonomy button[aria-label="Add new label"] { font-size: 0 !important; padding: 4px 6px; white-space: nowrap; }
+    .htx-taxonomy button[aria-label="Add new label"]::after { content: "Ajouter une espèce absente de la liste";
+      font-size: 14px; font-weight: 500; color: #1890FF; }
+    .htx-taxonomy [class*="taxonomy__newitem"] input[name=taxonomy__add] { height: 32px; margin: 2px 0; padding: 4px 8px;
+      border: 1px solid #40A9FF; border-radius: 4px; background: #FFFFFF; box-shadow: 0 0 0 2px rgba(24,144,255,.2);
+      outline: none; font-style: normal; font-size: 14px; color: #262522; }
+    .htx-taxonomy [class*="taxonomy__add__container"]:has(input[name=taxonomy__add])::after {
+      content: "Tapez le nom exact puis Entrée (Échap pour annuler)"; display: block; margin: 2px 4px 0; font-size: 12px; color: #8A8F99; }
+
+    .htx-taxonomy [class*="taxonomy__item--"] { display: flex; align-items: center; min-height: 28px; padding-right: 8px;
+      border-radius: 2px; font-size: 14px; color: #262522; }
+    .htx-taxonomy [class*="taxonomy__item--"]:hover { background: rgba(0,0,0,.04); }
+    .htx-taxonomy [class*="taxonomy__item--"] label { font-weight: 400; cursor: pointer; }
+    .htx-taxonomy [class*="taxonomy__grouping"]:has(svg[style*="none"]) { width: 4px; min-width: 4px; }
+    .htx-taxonomy [class*="taxonomy__dropdown"] input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: none;
+      width: 16px; height: 16px; margin: 0 8px 0 0; border: 1px solid #E1DED5; border-radius: 2px; background: #F9F8F6; cursor: pointer; }
+    .htx-taxonomy [class*="taxonomy__dropdown"] input[type="checkbox"]:hover { border-color: #1890FF; }
+    .htx-taxonomy [class*="taxonomy__dropdown"] input[type="checkbox"]:checked { border-color: #1890FF; background: #1890FF
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M1 4l3 3 5-6' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E") center / 10px no-repeat; }
+
+    /* Espèce choisie, affichée au-dessus de la liste comme une étiquette */
+    [class*="taxonomy__selected"] div { display: inline-flex; align-items: center; gap: 2px; height: 24px; margin: 0 4px 6px 0;
+      padding: 0 2px 0 8px; background: #F5F5F5; border: 1px solid #F0F0F0; border-radius: 2px; font-size: 14px; color: #262522; }
+    [class*="taxonomy__selected"] input[type="button"] { padding: 0 4px; border: 0; background: none; cursor: pointer;
+      font-size: 14px; color: rgba(0,0,0,.45); }
+
+    /* Taille de la liste : même largeur que la case (360 px max), 240 px de hauteur
+       pour les espèces (elle défile), et pas de vide entre le titre et la case
+       (la zone des espèces choisies est masquée tant qu'elle est vide). */
+    .bl .lsf-taxonomy { margin-top: 4px; }
+    [class*="taxonomy__selected"]:empty { display: none; }
+    .htx-taxonomy[class*="taxonomy--"] { width: 100%; max-width: 360px; }
+    .htx-taxonomy[class*="taxonomy--"] span:not([class*="taxonomy__dropdown"] span) { width: 100%; }
+    .htx-taxonomy [class*="taxonomy__dropdown"] { left: 0; right: 0; width: auto; min-width: 0; max-width: none; box-sizing: border-box; }
+    .htx-taxonomy [class*="taxonomy__dropdown"] div[style*="will-change"] { max-height: 240px; width: auto !important; }
   </Style>
 
   <View className="bl">
@@ -91,7 +155,7 @@
           </Choices>
           <View visibleWhen="choice-selected" whenTagName="decision" whenChoiceValue="Corriger l'espèce">
             <View className="bl-consigne"><Header value="Espèce correcte (obligatoire)"/></View>
-            <Taxonomy name="espece_referentiel" toName="image" required="true" maxUsages="1" placeholder="Choisir une espèce">
+            <Taxonomy name="espece_referentiel" toName="image" required="true" maxUsages="1" placeholder="Choisir une espèce" legacy="true">
                 <Choice value="Abietinaria abietina"/>
                 <Choice value="Abudefduf notatus"/>
                 <Choice value="Acanthilia intermedia"/>
@@ -965,7 +1029,6 @@
                 <Choice value="Zoarces viviparus"/>
                 <Choice value="Zostera marina"/>
                 <Choice value="Zostera noltei"/>
-                <Choice value="Autre (préciser en commentaire)"/>
             </Taxonomy>
           </View>
         </View>
