@@ -207,3 +207,6 @@ Secrets GitHub attendus:
 - `CLEVER_TOKEN`
 - `CLEVER_SECRET`
 - `CLEVER_INGESTION_APP_ID`
+
+Verifier un run, investiguer un echec, relancer ou recharger les secrets : voir
+[`exploitation-ingestion.md`](exploitation-ingestion.md).
